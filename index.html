@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>像素风 Flappy Bird</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+        
+        <!-- 开始界面 -->
+        <div id="startScreen" class="screen">
+            <h1 class="game-title">FLAPPY BIRD</h1>
+            <div class="bird-preview"></div>
+            <button id="startBtn" class="btn">开始游戏</button>
+            <div class="instructions">
+                <p>点击鼠标 或 按空格键 让小鸟飞行</p>
+                <p>穿过水管空隙，不要碰到水管和地面</p>
+            </div>
+        </div>
+        
+        <!-- 游戏结束界面 -->
+        <div id="gameOverScreen" class="screen hidden">
+            <h2 class="game-over-title">游戏结束</h2>
+            <div class="score-display">
+                <div class="score-box">
+                    <div class="score-label">当前分数</div>
+                    <div id="finalScore" class="score-value">0</div>
+                </div>
+                <div class="score-box">
+                    <div class="score-label">最高分数</div>
+                    <div id="highScore" class="score-value">0</div>
+                </div>
+            </div>
+            <button id="restartBtn" class="btn">重新开始</button>
+        </div>
+    </div>
+    
+    <script src="game.js"></script>
+</body>
+</html>
