@@ -23,10 +23,20 @@ let highScore = localStorage.getItem('flappyBirdHighScore') || 0;
 const GRAVITY = 0.5;
 const JUMP_STRENGTH = -10;
 const BASE_PIPE_SPEED = 3;
-const PIPE_SPAWN_INTERVAL = 1500;
-const PIPE_GAP = 160;
 const PIPE_WIDTH = 60;
 const GROUND_HEIGHT = 80;
+
+// 水管随机参数配置
+const PIPE_CONFIG = {
+    // 水管间距（上下水管之间的空隙）范围 - 像素
+    minGap: 130,
+    maxGap: 190,
+    // 水管生成时间间隔范围 - 毫秒
+    minSpawnInterval: 1200,
+    maxSpawnInterval: 2200,
+    // 最小水平间距（防止水管过于密集）- 像素
+    minHorizontalGap: 200
+};
 
 // 小鸟对象
 const bird = {
@@ -41,6 +51,7 @@ const bird = {
 // 水管数组
 let pipes = [];
 let lastPipeSpawnTime = 0;
+let nextPipeSpawnInterval = 0;  // 下一个水管的生成间隔
 let gameSpeed = BASE_PIPE_SPEED;
 
 // 背景滚动
@@ -72,6 +83,7 @@ function resetGame() {
     score = 0;
     gameSpeed = BASE_PIPE_SPEED;
     lastPipeSpawnTime = 0;
+    nextPipeSpawnInterval = 0;
     backgroundOffset = 0;
     initClouds();
 }
@@ -108,18 +120,27 @@ function endGame() {
     gameOverScreen.classList.remove('hidden');
 }
 
+// 生成随机数函数
+function getRandomNumber(min, max) {
+    return Math.random() * (max - min) + min;
+}
+
 // 生成水管
 function spawnPipe() {
+    // 随机生成水管间距（上下水管之间的空隙）
+    const pipeGap = getRandomNumber(PIPE_CONFIG.minGap, PIPE_CONFIG.maxGap);
+    
     const minHeight = 80;
-    const maxHeight = canvas.height - GROUND_HEIGHT - PIPE_GAP - minHeight;
-    const topPipeHeight = Math.random() * (maxHeight - minHeight) + minHeight;
+    const maxHeight = canvas.height - GROUND_HEIGHT - pipeGap - minHeight;
+    const topPipeHeight = getRandomNumber(minHeight, maxHeight);
     
     pipes.push({
         x: canvas.width,
         topHeight: topPipeHeight,
-        bottomY: topPipeHeight + PIPE_GAP,
+        bottomY: topPipeHeight + pipeGap,
         passed: false,
-        width: PIPE_WIDTH
+        width: PIPE_WIDTH,
+        gap: pipeGap  // 保存当前水管的间距，用于调试或显示
     });
 }
 
@@ -308,9 +329,40 @@ function update() {
     
     // 生成水管
     const currentTime = Date.now();
-    if (currentTime - lastPipeSpawnTime > PIPE_SPAWN_INTERVAL / (1 + score * 0.05)) {
-        spawnPipe();
-        lastPipeSpawnTime = currentTime;
+    
+    // 如果是第一次生成水管，初始化第一个间隔
+    if (nextPipeSpawnInterval === 0) {
+        // 根据分数调整难度：分数越高，平均间隔越短
+        const difficultyFactor = Math.max(0.5, 1 - score * 0.01);
+        nextPipeSpawnInterval = getRandomNumber(
+            PIPE_CONFIG.minSpawnInterval * difficultyFactor,
+            PIPE_CONFIG.maxSpawnInterval * difficultyFactor
+        );
+    }
+    
+    // 检查是否到了生成时间
+    if (currentTime - lastPipeSpawnTime > nextPipeSpawnInterval) {
+        // 额外检查：确保最后一个水管有足够的水平间距
+        let canSpawn = true;
+        if (pipes.length > 0) {
+            const lastPipe = pipes[pipes.length - 1];
+            const distanceFromLastPipe = canvas.width - lastPipe.x;
+            if (distanceFromLastPipe < PIPE_CONFIG.minHorizontalGap) {
+                canSpawn = false;
+            }
+        }
+        
+        if (canSpawn) {
+            spawnPipe();
+            lastPipeSpawnTime = currentTime;
+            
+            // 随机生成下一个水管的间隔，同时考虑分数因素
+            const difficultyFactor = Math.max(0.5, 1 - score * 0.01);
+            nextPipeSpawnInterval = getRandomNumber(
+                PIPE_CONFIG.minSpawnInterval * difficultyFactor,
+                PIPE_CONFIG.maxSpawnInterval * difficultyFactor
+            );
+        }
     }
     
     // 更新水管位置
@@ -332,9 +384,18 @@ function update() {
     // 移除超出屏幕的水管
     pipes = pipes.filter(pipe => pipe.x + pipe.width > 0);
     
+    // 限制小鸟在屏幕顶部
+    if (bird.y < 0) {
+        bird.y = 0;
+        // 如果小鸟已经在顶部，重置速度，防止持续"粘"在顶部
+        if (bird.velocity < 0) {
+            bird.velocity = 0;
+        }
+    }
+    
     // 碰撞检测
-    // 检测地面和顶部碰撞
-    if (bird.y + bird.height > canvas.height - GROUND_HEIGHT || bird.y < 0) {
+    // 检测地面碰撞
+    if (bird.y + bird.height > canvas.height - GROUND_HEIGHT) {
         endGame();
         return;
     }
